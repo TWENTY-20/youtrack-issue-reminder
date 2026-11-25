@@ -16,7 +16,7 @@ export default defineConfig(({mode}) => {
                     name: "backend",
                     fileName: "backend.js"
                 },
-                rollupOptions: {
+                rolldownOptions: {
                     external: [/^@jetbrains\/youtrack-scripting-api/],
                     output: {
                         entryFileNames: "backend.js",
@@ -43,7 +43,7 @@ export default defineConfig(({mode}) => {
                     formats: ["cjs"],
                     fileName: (_format, entryName) => `${entryName}.js`,
                 },
-                rollupOptions: {
+                rolldownOptions: {
                     external: [/^@jetbrains\/youtrack-scripting-api/],
                 },
             },
@@ -76,7 +76,7 @@ export default defineConfig(({mode}) => {
             sourcemap: false,
             target: ['es2022'],
             assetsDir: 'widgets/assets',
-            rollupOptions: {
+            rolldownOptions: {
                 external: ['@jetbrains/ring-ui/components/select/select.css'],
                 input: {
                     main: 'src/widgets/main/index.html',
