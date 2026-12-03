@@ -64,46 +64,50 @@ exports.rule = entities.Issue.onSchedule({
         }
 
         activatedReminders.forEach((reminder) => {
-            let recipients = new Set();
+            try {
+                let recipients = new Set();
 
-            (reminder.selectedUsers || []).forEach((user) => {
-                if (user.login) {
-                    recipients.add(user.login);
+                (reminder.selectedUsers || []).forEach((user) => {
+                    if (user.login) {
+                        recipients.add(user.login);
+                    }
+                });
+
+                (reminder.selectedGroups || []).forEach((group) => {
+                    const groupEntity = entities.UserGroup.findByName(group.label);
+                    if (groupEntity) {
+                        groupEntity.users.forEach((user) => {
+                            if (user.login) {
+                                recipients.add(user.login);
+                            }
+                        });
+                    }
+                });
+
+                const reminderTimestamp = getReminderTimestamp(reminder.date, reminder.time, reminder.timezone);
+                const now = Date.now();
+
+                if (reminder.endRepeatDate && reminder.endRepeatTime) {
+                    const endTimestamp = getReminderTimestamp(reminder.endRepeatDate, reminder.endRepeatTime, reminder.timezone);
+
+                    if (now > endTimestamp) {
+                        deactivateReminder(ctx, reminder.uuid);
+                        return;
+                    }
                 }
-            });
 
-            (reminder.selectedGroups || []).forEach((group) => {
-                const groupEntity = entities.UserGroup.findByName(group.label);
-                if (groupEntity) {
-                    groupEntity.users.forEach((user) => {
-                        if (user.login) {
-                            recipients.add(user.login);
-                        }
-                    });
-                }
-            });
+                logDebug(ctx, `${ctx.issue.id}: reminder ${reminder.uuid} planned for ${reminder.date} ${reminder.time} (${reminder.timezone}), now ${dateTime.format(now, REMINDER_DATE_TIME_FORMAT, reminder.timezone)}, ${recipients.size} recipient(s)`);
 
-            const reminderTimestamp = getReminderTimestamp(reminder.date, reminder.time, reminder.timezone);
-            const now = Date.now();
-
-            if (reminder.endRepeatDate && reminder.endRepeatTime) {
-                const endTimestamp = getReminderTimestamp(reminder.endRepeatDate, reminder.endRepeatTime, reminder.timezone);
-
-                if (now > endTimestamp) {
-                    deactivateReminder(ctx, reminder.uuid);
-                    return;
-                }
-            }
-
-            logDebug(ctx, `${ctx.issue.id}: reminder ${reminder.uuid} planned for ${reminder.date} ${reminder.time} (${reminder.timezone}), now ${dateTime.format(now, REMINDER_DATE_TIME_FORMAT, reminder.timezone)}, ${recipients.size} recipient(s)`);
-
-            recipients.forEach((user) => {
+                recipients.forEach((user) => {
+                    if (reminderTimestamp <= now) {
+                        sendMail(ctx, user, reminder, recipients);
+                    }
+                });
                 if (reminderTimestamp <= now) {
-                    sendMail(ctx, user, reminder, recipients);
+                    handleRepeatSchedule(ctx, reminder);
                 }
-            });
-            if (reminderTimestamp <= now) {
-                handleRepeatSchedule(ctx, reminder);
+            } catch (error) {
+                console.error(`Skipping reminder ${reminder.uuid} of issue ${ctx.issue.id}: ${error}`);
             }
         });
     },
