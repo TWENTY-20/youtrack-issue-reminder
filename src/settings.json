@@ -1,8 +1,14 @@
 {
-  "$id": "https://youtrack.demo.app.com/settings.schema.json",
+  "$id": "https://twenty20.de/issue-reminder/settings.schema.json",
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
-  "title": "YouTrack Demo application settings",
-  "description": "Define what settings should be used",
-  "properties": {}
+  "title": "Issue Reminder settings",
+  "description": "Define Issue Reminder app settings",
+  "properties": {
+    "debugLogging": {
+      "title": "Debug logging",
+      "description": "Writes every scheduler run to the app log. Enable only while troubleshooting.",
+      "type": "boolean"
+    }
+  }
 }

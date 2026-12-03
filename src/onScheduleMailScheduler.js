@@ -15,27 +15,34 @@ function getSearchExpression() {
         reminders
             .filter((reminder) => reminder.isActive)
             .forEach((reminder) => {
-                const dateTimeString = `${reminder.date}T${reminder.time}:00Z`;
+                try {
+                    const dateTimeString = `${reminder.date}T${reminder.time}:00Z`;
 
-                const format = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+                    const format = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
-                const userReminderTime = new Date(dateTimeString).getTime();
+                    const userReminderTime = new Date(dateTimeString).getTime();
 
-                let effectiveTimeZone = reminder.timezone;
-                if (
-                    effectiveTimeZone === "Etc/UTC" ||
-                    effectiveTimeZone === "UTC" ||
-                    effectiveTimeZone === "Etc/GMT"
-                ) {
-                    effectiveTimeZone = null;
-                }
+                    let effectiveTimeZone = reminder.timezone;
+                    if (
+                        effectiveTimeZone === "Etc/UTC" ||
+                        effectiveTimeZone === "UTC" ||
+                        effectiveTimeZone === "Etc/GMT"
+                    ) {
+                        effectiveTimeZone = null;
+                    }
 
-                const currentUserTime = new Date().getTime();
-                const formattedCurrentUserTime = dateTime.format(currentUserTime, format, effectiveTimeZone);
-                const dateOfCurrentUserTime = new Date(formattedCurrentUserTime).getTime();
+                    const currentUserTime = new Date().getTime();
+                    const formattedCurrentUserTime = dateTime.format(currentUserTime, format, effectiveTimeZone);
+                    const dateOfCurrentUserTime = new Date(formattedCurrentUserTime).getTime();
 
-                if (userReminderTime <= dateOfCurrentUserTime) {
-                    resultArray.push({ id: reminder.issueId });
+                    if (userReminderTime <= dateOfCurrentUserTime) {
+                        const issue = entities.Issue.findById(reminder.issueId);
+                        if (issue) {
+                            resultArray.push({ id: issue.id });
+                        }
+                    }
+                } catch (error) {
+                    console.error(`Skipping reminder ${reminder.uuid} of issue ${reminder.issueId} in project ${project.name}: ${error}`);
                 }
             });
     });
@@ -55,6 +62,7 @@ exports.rule = entities.Issue.onSchedule({
     action: (ctx) => {
         const reminders = JSON.parse(ctx.issue.extensionProperties.activeReminders || '[]');
         const activatedReminders = reminders.filter((reminder) => reminder.isActive);
+        logDebug(ctx, `${ctx.issue.id}: ${activatedReminders.length} active reminder(s)`);
 
         if (activatedReminders.length === 0) {
             return;
@@ -109,25 +117,26 @@ exports.rule = entities.Issue.onSchedule({
                 }
             }
 
+            logDebug(ctx, `${ctx.issue.id}: reminder ${reminder.uuid} planned for ${reminder.date} ${reminder.time} (${reminder.timezone}), now ${formattedCurrentUserTime}, ${recipients.size} recipient(s)`);
+
             recipients.forEach((user) => {
-
-                /*console.log(`Checking reminder for user ${user}" in "${reminder.timezone}":`);
-                console.log(`Reminder time: ${userReminderTime}`);
-                console.log(`Current time: ${dateOfCurrentUserTime}`);*/
-
                 if (userReminderTime <= dateOfCurrentUserTime) {
-                    //console.log(`Sending email to ${user}`);
                     sendMail(ctx, user, reminder, recipients);
                 }
             });
             if (userReminderTime <= dateOfCurrentUserTime) {
-                //console.log(`All reminders executed. Handling repeat schedule.`);
                 handleRepeatSchedule(ctx, reminder);
             }
         });
     },
     requirements: {},
 });
+
+function logDebug(ctx, message) {
+    if (ctx.settings.debugLogging) {
+        console.log(message);
+    }
+}
 
 function getTranslation(ctx, key, language) {
     const translations = JSON.parse(ctx.globalStorage.extensionProperties.translations || '{}');
@@ -141,7 +150,7 @@ function getTranslation(ctx, key, language) {
 
 
 function sendMail(ctx, user, reminder, recipients) {
-    const issue = entities.Issue.findById(reminder.issueId);
+    const issue = ctx.issue;
     const userEntity = entities.User.findByLogin(user);
 
     if (!userEntity || !userEntity.email) {
@@ -152,9 +161,12 @@ function sendMail(ctx, user, reminder, recipients) {
     const userEmail = userEntity.email;
     let userLanguage = userEntity.language;
 
-    const userNames = Array.from(recipients).map((user) => {
-        const userEntity = entities.User.findByLogin(user);
-        return userEntity.fullName;
+    const userNames = [];
+    recipients.forEach((recipientLogin) => {
+        const recipient = entities.User.findByLogin(recipientLogin);
+        if (recipient) {
+            userNames.push(recipient.fullName);
+        }
     });
 
     if(userLanguage === "Deutsch") {
@@ -216,10 +228,10 @@ function sendMail(ctx, user, reminder, recipients) {
 
     try {
         notifications.sendEmail(message, issue);
+        logDebug(ctx, `${issue.id}: email sent to ${user} for reminder ${reminder.uuid}`);
     } catch (e) {
         console.error(`sendEmail failed for ${userEmail} on ${issue && issue.id}: ${e && e.message}`);
     }
-    //console.log(`Email sent to ${user} (${userEmail}) for reminder: ${reminder.subject}`);
 }
 
 function calculateNextReminderDate(ctx, reminder) {
