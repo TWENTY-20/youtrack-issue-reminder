@@ -2,6 +2,18 @@ const entities = require('@jetbrains/youtrack-scripting-api/entities');
 const dateTime = require('@jetbrains/youtrack-scripting-api/date-time');
 const notifications = require('@jetbrains/youtrack-scripting-api/notifications');
 
+const REMINDER_DATE_TIME_FORMAT = "yyyy-MM-dd HH:mm";
+
+function getReminderTimestamp(date, time, timeZone) {
+    return dateTime.parse(`${date} ${time}`, REMINDER_DATE_TIME_FORMAT, timeZone);
+}
+
+function formatReminderTimeForRecipient(date, time, reminderTimeZone, recipientTimeZone) {
+    const reminderTimestamp = getReminderTimestamp(date, time, reminderTimeZone);
+    const recipientTime = dateTime.format(reminderTimestamp, REMINDER_DATE_TIME_FORMAT, recipientTimeZone);
+    return `${recipientTime} (${recipientTimeZone})`;
+}
+
 function getSearchExpression() {
     const projects = entities.Project.findByExtensionProperties(
         {
@@ -16,26 +28,9 @@ function getSearchExpression() {
             .filter((reminder) => reminder.isActive)
             .forEach((reminder) => {
                 try {
-                    const dateTimeString = `${reminder.date}T${reminder.time}:00Z`;
+                    const reminderTimestamp = getReminderTimestamp(reminder.date, reminder.time, reminder.timezone);
 
-                    const format = "yyyy-MM-dd'T'HH:mm:ss'Z'";
-
-                    const userReminderTime = new Date(dateTimeString).getTime();
-
-                    let effectiveTimeZone = reminder.timezone;
-                    if (
-                        effectiveTimeZone === "Etc/UTC" ||
-                        effectiveTimeZone === "UTC" ||
-                        effectiveTimeZone === "Etc/GMT"
-                    ) {
-                        effectiveTimeZone = null;
-                    }
-
-                    const currentUserTime = new Date().getTime();
-                    const formattedCurrentUserTime = dateTime.format(currentUserTime, format, effectiveTimeZone);
-                    const dateOfCurrentUserTime = new Date(formattedCurrentUserTime).getTime();
-
-                    if (userReminderTime <= dateOfCurrentUserTime) {
+                    if (reminderTimestamp <= Date.now()) {
                         const issue = entities.Issue.findById(reminder.issueId);
                         if (issue) {
                             resultArray.push({ id: issue.id });
@@ -88,43 +83,26 @@ exports.rule = entities.Issue.onSchedule({
                 }
             });
 
-            let effectiveTimeZone = reminder.timezone;
-            if (
-                effectiveTimeZone === "Etc/UTC" ||
-                effectiveTimeZone === "UTC" ||
-                effectiveTimeZone === "Etc/GMT"
-            ) {
-                effectiveTimeZone = null;
-            }
-
-            const dateTimeString = `${reminder.date}T${reminder.time}:00Z`;
-
-            const format = "yyyy-MM-dd'T'HH:mm:ss'Z'";
-
-            const userReminderTime = new Date(dateTimeString).getTime();
-
-            const currentUserTime = new Date().getTime();
-            const formattedCurrentUserTime = dateTime.format(currentUserTime, format, effectiveTimeZone);
-            const dateOfCurrentUserTime = new Date(formattedCurrentUserTime).getTime();
+            const reminderTimestamp = getReminderTimestamp(reminder.date, reminder.time, reminder.timezone);
+            const now = Date.now();
 
             if (reminder.endRepeatDate && reminder.endRepeatTime) {
-                const endDateTimeString = `${reminder.endRepeatDate}T${reminder.endRepeatTime}:00Z`;
-                const endReminderTime = new Date(endDateTimeString).getTime();
+                const endTimestamp = getReminderTimestamp(reminder.endRepeatDate, reminder.endRepeatTime, reminder.timezone);
 
-                if (dateOfCurrentUserTime > endReminderTime) {
+                if (now > endTimestamp) {
                     deactivateReminder(ctx, reminder.uuid);
                     return;
                 }
             }
 
-            logDebug(ctx, `${ctx.issue.id}: reminder ${reminder.uuid} planned for ${reminder.date} ${reminder.time} (${reminder.timezone}), now ${formattedCurrentUserTime}, ${recipients.size} recipient(s)`);
+            logDebug(ctx, `${ctx.issue.id}: reminder ${reminder.uuid} planned for ${reminder.date} ${reminder.time} (${reminder.timezone}), now ${dateTime.format(now, REMINDER_DATE_TIME_FORMAT, reminder.timezone)}, ${recipients.size} recipient(s)`);
 
             recipients.forEach((user) => {
-                if (userReminderTime <= dateOfCurrentUserTime) {
+                if (reminderTimestamp <= now) {
                     sendMail(ctx, user, reminder, recipients);
                 }
             });
-            if (userReminderTime <= dateOfCurrentUserTime) {
+            if (reminderTimestamp <= now) {
                 handleRepeatSchedule(ctx, reminder);
             }
         });
@@ -175,11 +153,14 @@ function sendMail(ctx, user, reminder, recipients) {
         userLanguage = "en";
     }
 
+    const recipientTimeZone = userEntity.timeZoneId;
+    const plannedForText = formatReminderTimeForRecipient(reminder.date, reminder.time, reminder.timezone, recipientTimeZone);
+
     const nextReminder = calculateNextReminderDate(ctx, reminder);
 
     const rescheduledForText = nextReminder
         ? `<p style="margin-bottom: 10px;">
-          <strong>${getTranslation(ctx, "rescheduled_for", userLanguage)}</strong> ${nextReminder.date} ${nextReminder.time} (${reminder.timezone})
+          <strong>${getTranslation(ctx, "rescheduled_for", userLanguage)}</strong> ${formatReminderTimeForRecipient(nextReminder.date, nextReminder.time, reminder.timezone, recipientTimeZone)}
        </p>`
         : "";
 
@@ -195,7 +176,7 @@ function sendMail(ctx, user, reminder, recipients) {
                     <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "issue", userLanguage)}</strong> <a href="${issue.url}" style="color: #0057b7; text-decoration: none;">${issue.id}</a> (${issue.summary})</p>
                     <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "subject_textblock", userLanguage)}</strong> ${reminder.subject}</p>
                     <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "message", userLanguage)}</strong> ${reminder.message}</p>
-                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "planned_for", userLanguage)}</strong> ${reminder.date} ${reminder.time} (${reminder.timezone})</p>
+                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "planned_for", userLanguage)}</strong> ${plannedForText}</p>
                     ${rescheduledForText}
                     <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "recipients_footer", userLanguage)}</strong> ${userNames.join(", ")}</p>               
                 </div>
@@ -242,20 +223,20 @@ function calculateNextReminderDate(ctx, reminder) {
         return null;
     }
 
-    const currentReminderDate = new Date(`${reminder.date}T${reminder.time}`);
+    const currentReminderDate = new Date(`${reminder.date}T${reminder.time}:00Z`);
 
     switch (timeframe) {
         case 'day':
-            currentReminderDate.setDate(currentReminderDate.getDate() + repeatInterval);
+            currentReminderDate.setUTCDate(currentReminderDate.getUTCDate() + repeatInterval);
             break;
         case 'week':
-            currentReminderDate.setDate(currentReminderDate.getDate() + repeatInterval * 7);
+            currentReminderDate.setUTCDate(currentReminderDate.getUTCDate() + repeatInterval * 7);
             break;
         case 'month':
-            currentReminderDate.setMonth(currentReminderDate.getMonth() + repeatInterval);
+            currentReminderDate.setUTCMonth(currentReminderDate.getUTCMonth() + repeatInterval);
             break;
         case 'year':
-            currentReminderDate.setFullYear(currentReminderDate.getFullYear() + repeatInterval);
+            currentReminderDate.setUTCFullYear(currentReminderDate.getUTCFullYear() + repeatInterval);
             break;
         default:
             throw new Error(`Unsupported timeframe: ${timeframe}`);

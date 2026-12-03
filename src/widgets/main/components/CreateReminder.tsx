@@ -16,6 +16,9 @@ import {ReminderCreateDialog} from "./ReminderCreateDialog.tsx";
 import Select, {SelectItem} from "@jetbrains/ring-ui-built/components/select/select";
 import Tooltip from "@jetbrains/ring-ui-built/components/tooltip/tooltip";
 import DatePicker from "@jetbrains/ring-ui-built/components/date-picker/date-picker";
+import Loader from "@jetbrains/ring-ui-built/components/loader/loader";
+import {getDateTimeInTimeZone} from "../util/dateTimeInTimeZone.ts";
+import {buildTimeSlotItems} from "../util/timeSlotItems.ts";
 
 interface CreateReminderProps {
     editingReminder?: ReminderData | null;
@@ -52,7 +55,8 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
         selectedUsersOrGroups: false,
         endRepeatFields: false,
     });
-    const [today] = useState(() => new Date().toLocaleDateString("sv-SE"));
+    const [profileTimeZone, setProfileTimeZone] = useState<string | null>(null);
+    const [openedAt] = useState(() => new Date());
 
     const { t } = useTranslation();
 
@@ -68,6 +72,17 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
             setIssueUrl(url ?? "");
         });
     }, [issueId]);
+
+    useEffect(() => {
+        void getUserTimeZone(YTApp.me.id).then(setProfileTimeZone);
+    }, []);
+
+    const reminderTimeZone = editingReminder?.timezone ?? profileTimeZone;
+    if (!reminderTimeZone) {
+        return <Loader message={t("reminderSettings.messages.loading")}/>;
+    }
+
+    const currentDateTime = getDateTimeInTimeZone(openedAt, reminderTimeZone);
 
     const removeDuplicateUsersByLogin = (users: UserTagDTO[]): UserTagDTO[] => {
         const seenLogins = new Set<string>();
@@ -148,7 +163,6 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
         setShowEmailWarningDialog(false)
 
         const uuid = uuidv4();
-        const timeZone = editingReminder?.timezone || await getUserTimeZone(YTApp.me.id);
 
         const formData: ReminderData = {
             subject,
@@ -161,7 +175,7 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
             issueId,
             uuid,
             isActive: true,
-            timezone: timeZone,
+            timezone: reminderTimeZone,
             creatorLogin: editingReminder?.creatorLogin || YTApp.me.login,
             creatorName: editingReminder?.creatorName || YTApp.me.name,
             onlyCreatorCanEdit,
@@ -286,22 +300,13 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
     ) => {
         setDateFn(newDate);
 
-        const now = new Date();
-        const selectedDate = new Date(`${newDate}T00:00:00`);
-        const isToday =
-            selectedDate.getFullYear() === now.getFullYear() &&
-            selectedDate.getMonth() === now.getMonth() &&
-            selectedDate.getDate() === now.getDate();
+        const isPastTimeToday =
+            currentTimeValue !== "" &&
+            newDate === currentDateTime.date &&
+            currentTimeValue < currentDateTime.time;
 
-        if (isToday && currentTimeValue) {
-            const [hours, minutes] = currentTimeValue.split(":").map(Number);
-            const isPastTime =
-                hours < now.getHours() ||
-                (hours === now.getHours() && minutes < now.getMinutes());
-
-            if (isPastTime) {
-                setTimeFn("");
-            }
+        if (isPastTimeToday) {
+            setTimeFn("");
         }
     };
 
@@ -332,6 +337,9 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
             untilPart,
         });
     };
+
+    const timeSlotItems = buildTimeSlotItems(date || currentDateTime.date, currentDateTime);
+    const endRepeatTimeSlotItems = buildTimeSlotItems(endRepeatDate || currentDateTime.date, currentDateTime);
 
     return (
         <div>
@@ -365,7 +373,7 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
                             size={Size.FULL}
                             date={date || null}
                             className={!date ? "datepicker-empty" : ""}
-                            minDate={today}
+                            minDate={currentDateTime.date}
                             datePlaceholder={t("createReminder.placeholders.date")}
                             clear
                             onChange={(d: Date | null | undefined) => {
@@ -379,43 +387,14 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
                 </div>
 
                 <div className="col-span-6">
-                    <label className="text-(--ring-secondary-color) text-xs mb-1">{t("createReminder.labels.time")}</label>
+                    <label className="text-(--ring-secondary-color) text-xs mb-1">{t("createReminder.labels.time")} ({reminderTimeZone})</label>
                     <Select
                         size={Size.FULL}
                         height={ControlsHeight.L}
                         selected={time ? { label: time, key: time, value: time } : null}
                         onChange={(selected: SelectItem<{ label: string; key: string; value: string }> | null) => setTime(selected?.value ?? "")}
                         filter
-                        data={Array.from({ length: 96 }, (_, i) => {
-                            const totalMinutes = i * 15;
-                            const hours = Math.floor(totalMinutes / 60);
-                            const minutes = totalMinutes % 60;
-                            const timeString = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-
-                            const now = new Date();
-                            const selectedDate = date ? new Date(`${date}T00:00:00`) : now;
-                            const isToday =
-                                selectedDate.getFullYear() === now.getFullYear() &&
-                                selectedDate.getMonth() === now.getMonth() &&
-                                selectedDate.getDate() === now.getDate();
-
-                            const currentHours = now.getHours();
-                            const currentMinutes = now.getMinutes();
-
-                            const isPastTime = isToday && (
-                                hours < currentHours ||
-                                (hours === currentHours && minutes < currentMinutes)
-                            );
-
-                            if (!isPastTime) {
-                                return {
-                                    label: timeString,
-                                    key: timeString,
-                                    value: timeString,
-                                };
-                            }
-                            return undefined;
-                        }).filter((item): item is { label: string; key: string; value: string } => Boolean(item))}
+                        data={timeSlotItems}
                     />
                     {touched.time && errors.time && (
                         <div className="text-(--ring-error-color) text-xs mt-1">{errors.time}</div>
@@ -443,7 +422,7 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
                                     size={Size.FULL}
                                     date={endRepeatDate || null}
                                     className={!endRepeatDate ? "datepicker-empty" : ""}
-                                    minDate={date || today}
+                                    minDate={date || currentDateTime.date}
                                     datePlaceholder={t("createReminder.placeholders.endRepeatDate")}
                                     clear
                                     onChange={(d: Date | null | undefined) =>
@@ -459,35 +438,7 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
                                 height={ControlsHeight.L}
                                 selected={endRepeatTime ? { label: endRepeatTime, key: endRepeatTime, value: endRepeatTime } : null}
                                 onChange={(value: { value: string } | null) => setEndRepeatTime(value?.value || "")}
-                                data={Array.from({ length: 96 }, (_, i) => {
-                                    const hours = Math.floor(i / 4);
-                                    const minutes = (i % 4) * 15;
-                                    const timeString = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
-
-                                    const now = new Date();
-                                    const selectedDate = endRepeatDate ? new Date(`${endRepeatDate}T00:00:00`) : now;
-                                    const isToday =
-                                        selectedDate.getFullYear() === now.getFullYear() &&
-                                        selectedDate.getMonth() === now.getMonth() &&
-                                        selectedDate.getDate() === now.getDate();
-
-                                    const currentHours = now.getHours();
-                                    const currentMinutes = now.getMinutes();
-
-                                    const isPastTime = isToday && (
-                                        hours < currentHours ||
-                                        (hours === currentHours && minutes < currentMinutes)
-                                    );
-
-                                    if (!isPastTime) {
-                                        return {
-                                            label: timeString,
-                                            key: timeString,
-                                            value: timeString,
-                                        };
-                                    }
-                                    return undefined;
-                                }).filter((item): item is { label: string; key: string; value: string } => Boolean(item))}
+                                data={endRepeatTimeSlotItems}
                                 label={t("createReminder.labels.endRepeatTime")}
                             />
                         </div>

@@ -15,6 +15,7 @@ import Tooltip from "@jetbrains/ring-ui-built/components/tooltip/tooltip";
 import {ReminderDeleteDialog} from "./ReminderDeleteDialog.tsx";
 import Loader from "@jetbrains/ring-ui-built/components/loader/loader";
 import {canModifyReminder} from "../../../lib/reminderPermissions.ts";
+import {convertDateTimeToTimeZone, LocalDateTime} from "../util/dateTimeInTimeZone.ts";
 
 export default function ReminderSettings({ onEditReminder }: { onEditReminder: (reminder: ReminderData) => void }) {
     const [reminders, setReminders] = useState<ReminderData[]>([]);
@@ -100,97 +101,13 @@ export default function ReminderSettings({ onEditReminder }: { onEditReminder: (
         }
     };
 
-    const formatDateTooltip = (
-        dateStr: string,
-        timeStr: string,
-        creatorTimeZone: string,
-        userTimeZone: string | null
-    ): string => {
-        if (!dateStr || !timeStr || !creatorTimeZone || !userTimeZone) {
-            return t("reminderSettings.errors.date");
+    const getViewerDateTime = (reminder: ReminderData): LocalDateTime | null => {
+        const isConversionNeeded = timeZone !== null && reminder.timezone !== timeZone;
+        if (!isConversionNeeded) {
+            return null;
         }
 
-        try {
-            const isoDateTime = `${dateStr}T${timeStr}:00`;
-            const creatorDate = new Date(isoDateTime);
-
-            const getOffset = (date: Date, timeZone: string): number => {
-                try {
-                    const formatter = new Intl.DateTimeFormat("en-US", {
-                        timeZone: timeZone,
-                        timeZoneName: "shortOffset",
-                    });
-                    const parts = formatter.formatToParts(date);
-                    const timeZonePart = parts.find((p) => p.type === "timeZoneName");
-                    const offsetString = timeZonePart?.value?.replace("GMT", "") ?? "0";
-                    const parsed = parseInt(offsetString, 10);
-                    return isNaN(parsed) ? 0 : parsed * 60;
-                } catch {
-                    console.warn("Fallback to offset 0 for timeZone:", timeZone);
-                    return 0;
-                }
-            };
-
-            const creatorOffset = getOffset(creatorDate, creatorTimeZone);
-            const userOffset = getOffset(creatorDate, userTimeZone);
-            const timeDifference = creatorOffset - userOffset;
-
-            const adjustedDate = new Date(creatorDate.getTime() - timeDifference * 60000);
-
-            return new Intl.DateTimeFormat(YTApp.locale, {
-                year: "numeric",
-                month: "2-digit",
-                day: "2-digit",
-            }).format(adjustedDate);
-        } catch (error) {
-            console.error("Error formatting date tooltip:", error);
-            return t("reminderSettings.errors.date");
-        }
-    };
-
-
-    const formatTimeTooltip = (
-        timeStr: string,
-        creatorTimeZone: string,
-        userTimeZone: string | null
-    ): string => {
-        if (!timeStr || !creatorTimeZone || !userTimeZone) return t("reminderSettings.messages.noTime");
-
-        try {
-            const today = new Date().toISOString().split("T")[0];
-            const isoDateTime = `${today}T${timeStr}:00`;
-
-            const creatorDate = new Date(isoDateTime);
-
-            const getOffset = (date: Date, timeZone: string): number => {
-                try {
-                    const formatter = new Intl.DateTimeFormat("en-US", {
-                        timeZone: timeZone,
-                        timeZoneName: "shortOffset"
-                    });
-                    const parts = formatter.formatToParts(date);
-                    const tzPart = parts.find(p => p.type === "timeZoneName");
-                    const offsetStr = tzPart?.value?.replace("GMT", "") ?? "0";
-                    const parsed = parseInt(offsetStr, 10);
-                    return isNaN(parsed) ? 0 : parsed * 60;
-                } catch {
-                    return 0;
-                }
-            };
-
-            const creatorOffset = getOffset(creatorDate, creatorTimeZone);
-            const userOffset = getOffset(creatorDate, userTimeZone);
-            const timeDifference = userOffset - creatorOffset;
-            const adjustedTime = new Date(creatorDate.getTime() + timeDifference * 60000);
-
-            return new Intl.DateTimeFormat(YTApp.locale, {
-                hour: "2-digit",
-                minute: "2-digit"
-            }).format(adjustedTime);
-        } catch (error) {
-            console.error("Error formatting time tooltip:", error);
-            return t("reminderSettings.errors.time");
-        }
+        return convertDateTimeToTimeZone({date: reminder.date, time: reminder.time}, reminder.timezone, timeZone);
     };
 
     const handleToggle = async (reminderId: string, newValue: boolean) => {
@@ -262,11 +179,6 @@ export default function ReminderSettings({ onEditReminder }: { onEditReminder: (
         setIsDeleteModalOpen(false);
     };
 
-    const areTimeZonesSame = (creatorTimeZone: string, userTimeZone: string | null): boolean => {
-        if (!creatorTimeZone || !userTimeZone) return false;
-        return creatorTimeZone === userTimeZone;
-    };
-
     if (isLoading) {
         return <Loader message={t("reminderSettings.messages.loading")} />;
     }
@@ -288,7 +200,7 @@ export default function ReminderSettings({ onEditReminder }: { onEditReminder: (
                             const isAllowedUser = reminder.selectedUsers.some((user) => user.login === currentUserLogin);
                             const canEditOrDelete = canModifyReminder(reminder, isCreator, isAllowedUser);
 
-                            const showTimeZoneTooltip = !areTimeZonesSame(reminder.timezone, timeZone);
+                            const viewerDateTime = getViewerDateTime(reminder);
 
                             return (
                                 <li key={reminder.uuid} className="flex flex-col gap-2">
@@ -397,13 +309,13 @@ export default function ReminderSettings({ onEditReminder }: { onEditReminder: (
                                                     <span className={"text-(--ring-text-color)"}>{formatTime(reminder.time)}</span>
                                                 </div>
                                             </div>
-                                            {showTimeZoneTooltip && (
+                                            {viewerDateTime !== null && (
                                                 <div className={"mt-2 flex items-center"}>
                                                     <span className="mr-1 text-(--ring-text-color)">
-                                                        ({formatDateTooltip(reminder.date, reminder.time, reminder.timezone, timeZone)},
+                                                        ({formatDate(viewerDateTime.date)},
                                                     </span>
                                                     <span className="mr-2 text-(--ring-text-color)">
-                                                        {formatTimeTooltip(reminder.time, reminder.timezone, timeZone)})
+                                                        {formatTime(viewerDateTime.time)})
                                                     </span>
                                                     <Tooltip title={t("reminderSettings.messages.notificationTimeTooltip")}>
                                                         <Icon glyph={tooltipIcon} className="ring-icon" />
