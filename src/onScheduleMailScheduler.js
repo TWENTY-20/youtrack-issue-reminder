@@ -227,7 +227,20 @@ function calculateNextReminderDate(ctx, reminder) {
         return null;
     }
 
-    const currentReminderDate = new Date(`${reminder.date}T${reminder.time}:00Z`);
+    // skips occurrences missed while no emails were sent, otherwise each one would send its own email on the next runs
+    let nextDate = reminder.date;
+    do {
+        nextDate = addRepeatInterval(nextDate, reminder.time, repeatInterval, timeframe);
+    } while (getReminderTimestamp(nextDate, reminder.time, reminder.timezone) <= Date.now());
+
+    return {
+        date: nextDate,
+        time: reminder.time,
+    };
+}
+
+function addRepeatInterval(date, time, repeatInterval, timeframe) {
+    const currentReminderDate = new Date(`${date}T${time}:00Z`);
 
     switch (timeframe) {
         case 'day':
@@ -246,10 +259,7 @@ function calculateNextReminderDate(ctx, reminder) {
             throw new Error(`Unsupported timeframe: ${timeframe}`);
     }
 
-    return {
-        date: currentReminderDate.toISOString().split('T')[0],
-        time: reminder.time,
-    };
+    return currentReminderDate.toISOString().split('T')[0];
 }
 
 function handleRepeatSchedule(ctx, reminder) {
