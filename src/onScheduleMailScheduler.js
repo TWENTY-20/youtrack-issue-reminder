@@ -100,7 +100,11 @@ exports.rule = entities.Issue.onSchedule({
 
                 recipients.forEach((user) => {
                     if (reminderTimestamp <= now) {
-                        sendMail(ctx, user, reminder, recipients);
+                        try {
+                            sendMail(ctx, user, reminder, recipients);
+                        } catch (error) {
+                            console.error(`Skipping recipient ${user} of reminder ${reminder.uuid} on ${ctx.issue.id}: ${error}`);
+                        }
                     }
                 });
                 if (reminderTimestamp <= now) {
