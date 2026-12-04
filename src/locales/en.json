@@ -32,7 +32,8 @@
       "endRepeatDate": "Please enter a valid end date.",
       "endRepeatTime": "Please enter a valid end time.",
       "timeInPast": "The entered time is in the past. Please choose a valid time.",
-      "missingEndDateOrTime": "Please set both an end date and an end time or leave both fields empty."
+      "missingEndDateOrTime": "Please set both an end date and an end time or leave both fields empty.",
+      "loadProfileTimeZone": "Your time zone could not be loaded. Please reload the page and try again."
     },
     "messages": {
       "confirmCreateTitle": "Missing Email Addresses",

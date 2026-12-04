@@ -36,7 +36,8 @@
       "endRepeatDate": "Bitte ein gültiges Enddatum eingeben.",
       "endRepeatTime": "Bitte eine gültige Endzeit eingeben.",
       "timeInPast": "Die eingegebene Zeit liegt in der Vergangenheit. Bitte wählen Sie eine gültige Zeit.",
-      "missingEndDateOrTime": "Bitte legen Sie sowohl ein Enddatum als auch eine Endzeit fest oder lassen Sie beide Felder leer."
+      "missingEndDateOrTime": "Bitte legen Sie sowohl ein Enddatum als auch eine Endzeit fest oder lassen Sie beide Felder leer.",
+      "loadProfileTimeZone": "Ihre Zeitzone konnte nicht geladen werden. Bitte laden Sie die Seite neu und versuchen Sie es erneut."
     },
     "actions": {
       "reset": "Zurücksetzen",

@@ -9,7 +9,7 @@ import UserSelector from "./UserSelector.tsx";
 import GroupSelector from "./GroupSelector.tsx";
 import {v4 as uuidv4} from "uuid";
 import {useTranslation} from "react-i18next";
-import YTApp from "../../../lib/youTrackApp.ts";
+import YTApp, {host} from "../../../lib/youTrackApp.ts";
 import {fetchGroupUsers, fetchIssueProjectId, getUserTimeZone} from "../youTrackHandler.ts";
 import Checkbox from "@jetbrains/ring-ui-built/components/checkbox/checkbox";
 import {ReminderCreateDialog} from "./ReminderCreateDialog.tsx";
@@ -17,6 +17,9 @@ import Select, {SelectItem} from "@jetbrains/ring-ui-built/components/select/sel
 import Tooltip from "@jetbrains/ring-ui-built/components/tooltip/tooltip";
 import DatePicker from "@jetbrains/ring-ui-built/components/date-picker/date-picker";
 import Loader from "@jetbrains/ring-ui-built/components/loader/loader";
+import ErrorMessage from "@jetbrains/ring-ui-built/components/error-message/error-message";
+import exceptionIcon from "@jetbrains/icons/exception-20px";
+import {AlertType} from "@jetbrains/ring-ui-built/components/alert/alert";
 import {getDateTimeInTimeZone} from "../util/dateTimeInTimeZone.ts";
 import {buildTimeSlotItems} from "../util/timeSlotItems.ts";
 
@@ -56,6 +59,7 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
         endRepeatFields: false,
     });
     const [profileTimeZone, setProfileTimeZone] = useState<string | null>(null);
+    const [hasProfileTimeZoneLoadFailed, setHasProfileTimeZoneLoadFailed] = useState(false);
     const [openedAt] = useState(() => new Date());
 
     const { t } = useTranslation();
@@ -74,11 +78,20 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
     }, [issueId]);
 
     useEffect(() => {
-        void getUserTimeZone(YTApp.me.id).then(setProfileTimeZone);
-    }, []);
+        getUserTimeZone(YTApp.me.id)
+            .then(setProfileTimeZone)
+            .catch(() => {
+                setHasProfileTimeZoneLoadFailed(true);
+                host.alert(t("createReminder.errors.loadProfileTimeZone"), AlertType.ERROR);
+            });
+    }, [t]);
 
     const reminderTimeZone = editingReminder?.timezone ?? profileTimeZone;
     if (!reminderTimeZone) {
+        if (hasProfileTimeZoneLoadFailed) {
+            return <ErrorMessage icon={exceptionIcon} message={t("createReminder.errors.loadProfileTimeZone")}/>;
+        }
+
         return <Loader message={t("reminderSettings.messages.loading")}/>;
     }
 
