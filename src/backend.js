@@ -8,6 +8,21 @@ const languages = new Map()
 languages.set("de", German)
 //languages.set("en", English)
 
+// The endpoints are global because the profile widget works with reminders of any issue,
+// so every endpoint checks access to the issue or project itself instead of relying on an endpoint scope.
+function findVisibleIssue(ctx) {
+    const issue = entities.Issue.findById(ctx.request.getParameter('issueId'));
+    if (!issue || !issue.isVisibleTo(ctx.currentUser)) {
+        return null;
+    }
+    return issue;
+}
+
+function respondWithError(ctx, code, message) {
+    ctx.response.code = code;
+    ctx.response.json({ error: message });
+}
+
 exports.httpHandler = {
     endpoints: [
         {
@@ -44,8 +59,11 @@ exports.httpHandler = {
             method: 'GET',
             path: 'fetchReminders',
             handle: (ctx) => {
-                const issueId = ctx.request.getParameter('issueId')
-                const issue = entities.Issue.findById(issueId)
+                const issue = findVisibleIssue(ctx);
+                if (!issue) {
+                    respondWithError(ctx, 404, "Issue not found");
+                    return;
+                }
                 const reminders = issue.extensionProperties.activeReminders;
 
                 try {
@@ -88,6 +106,10 @@ exports.httpHandler = {
             handle: (ctx) => {
                 const projectName = ctx.request.getParameter('projectName')
                 const project = entities.Project.findByName(projectName)
+                if (!project || !ctx.currentUser.hasPermission('READ_ISSUE', project)) {
+                    respondWithError(ctx, 404, "Project not found");
+                    return;
+                }
                 const reminders = project.extensionProperties.reminderShortData;
 
                 try {
@@ -103,10 +125,13 @@ exports.httpHandler = {
             method: 'GET',
             path: 'fetchIssueUrl',
             handle: (ctx) => {
-                const issueId = ctx.request.getParameter('issueId')
-                const issueUrl = entities.Issue.findById(issueId).url
+                const issue = findVisibleIssue(ctx);
+                if (!issue) {
+                    respondWithError(ctx, 404, "Issue not found");
+                    return;
+                }
 
-                ctx.response.json({ result: issueUrl });
+                ctx.response.json({ result: issue.url });
             }
         },
         {
@@ -149,16 +174,18 @@ exports.httpHandler = {
                         }
                     )
 
-                    let resultArray = [];
+                    const visibleIssueIds = new Set();
                     projects.forEach((project) => {
                         const reminders = JSON.parse(project.extensionProperties.reminderShortData || '[]');
                         reminders.forEach((reminder) => {
-                            resultArray.push({ id: reminder.issueId });
+                            const issue = entities.Issue.findById(reminder.issueId);
+                            if (issue && issue.isVisibleTo(ctx.currentUser)) {
+                                visibleIssueIds.add(issue.id);
+                            }
                         });
                     });
 
-                    const issueIds = [...new Set(resultArray.map((issue) => issue.id))];
-                    ctx.response.json({result: issueIds});
+                    ctx.response.json({result: [...visibleIssueIds]});
                 } catch (error) {
                     console.error("Unexpected error:", error);
                     ctx.response.json({success: false, error: "Unexpected error occurred"});
