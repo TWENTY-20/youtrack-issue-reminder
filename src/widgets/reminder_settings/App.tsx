@@ -22,6 +22,7 @@ export default function App() {
     const [isLoading, setIsLoading] = useState(true);
     const [editingReminder, setEditingReminder] = useState<ReminderData | null>(null);
     const [hasAdminPermission, setHasAdminPermission] = useState<boolean | null>(null);
+    const [canManageAllReminders, setCanManageAllReminders] = useState(false);
     const [hasGroupPermission, setHasGroupPermission] = useState<boolean | null>(null);
 
     const currentUserLogin = YTApp.me.login;
@@ -70,13 +71,15 @@ export default function App() {
 
     useEffect(() => {
         void fetchPermissionsCache().then((entries) => {
-            const isLowLevelAdmin = entries.some(
-                (entry) =>
-                    (entry.permission.key === "jetbrains.jetpass.low-level" ||
-                        entry.permission.key === "jetbrains.jetpass.low-level-read") &&
-                    entry.global
-            );
-            setHasAdminPermission(isLowLevelAdmin);
+            const globalPermissionKeys = entries
+                .filter((entry) => entry.global)
+                .map((entry) => entry.permission.key);
+            // the server only lets Low-level Admin Write change reminders of other users
+            const isLowLevelAdminWrite = globalPermissionKeys.includes("jetbrains.jetpass.low-level");
+            const isLowLevelAdminRead = globalPermissionKeys.includes("jetbrains.jetpass.low-level-read");
+
+            setHasAdminPermission(isLowLevelAdminWrite || isLowLevelAdminRead);
+            setCanManageAllReminders(isLowLevelAdminWrite);
         });
         void canReadGroups().then(setHasGroupPermission);
         void fetchReminders();
@@ -201,7 +204,7 @@ export default function App() {
                             reminders={allReminders}
                             onDeleteClick={handleDeleteClick}
                             onEditClick={handleEditClick}
-                            isAdminView={activeTab === "all"}
+                            isAdminView={canManageAllReminders}
                         />
                     )}
                 </div>
