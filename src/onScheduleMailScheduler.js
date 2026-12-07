@@ -101,18 +101,24 @@ exports.rule = entities.Issue.onSchedule({
 
                 logDebug(ctx, `${ctx.issue.id}: reminder ${reminder.uuid} planned for ${reminder.date} ${reminder.time} (${reminder.timezone}), now ${dateTime.format(now, REMINDER_DATE_TIME_FORMAT, reminder.timezone)}, ${recipients.size} recipient(s)`);
 
+                if (reminderTimestamp > now) {
+                    return;
+                }
+
+                // resolved once per reminder, per recipient this grows quadratically with large groups
+                const mailDetails = {
+                    recipientNames: getRecipientNames(recipients),
+                    nextReminder: calculateNextReminderDate(ctx, reminder),
+                };
+
                 recipients.forEach((user) => {
-                    if (reminderTimestamp <= now) {
-                        try {
-                            sendMail(ctx, user, reminder, recipients);
-                        } catch (error) {
-                            console.error(`Skipping recipient ${user} of reminder ${reminder.uuid} on ${ctx.issue.id}: ${error}`);
-                        }
+                    try {
+                        sendMail(ctx, user, reminder, mailDetails);
+                    } catch (error) {
+                        console.error(`Skipping recipient ${user} of reminder ${reminder.uuid} on ${ctx.issue.id}: ${error}`);
                     }
                 });
-                if (reminderTimestamp <= now) {
-                    handleRepeatSchedule(ctx, reminder);
-                }
+                handleRepeatSchedule(ctx, reminder);
             } catch (error) {
                 console.error(`Skipping reminder ${reminder.uuid} of issue ${ctx.issue.id}: ${error}`);
             }
@@ -138,7 +144,18 @@ function getTranslation(ctx, key, language) {
 }
 
 
-function sendMail(ctx, user, reminder, recipients) {
+function getRecipientNames(recipientLogins) {
+    const recipientNames = [];
+    recipientLogins.forEach((recipientLogin) => {
+        const recipient = entities.User.findByLogin(recipientLogin);
+        if (recipient) {
+            recipientNames.push(recipient.fullName);
+        }
+    });
+    return recipientNames;
+}
+
+function sendMail(ctx, user, reminder, mailDetails) {
     const issue = ctx.issue;
     const userEntity = entities.User.findByLogin(user);
 
@@ -150,14 +167,6 @@ function sendMail(ctx, user, reminder, recipients) {
     const userEmail = userEntity.email;
     let userLanguage = userEntity.language;
 
-    const userNames = [];
-    recipients.forEach((recipientLogin) => {
-        const recipient = entities.User.findByLogin(recipientLogin);
-        if (recipient) {
-            userNames.push(recipient.fullName);
-        }
-    });
-
     if(userLanguage === "Deutsch") {
         userLanguage = "de";
     } else {
@@ -167,7 +176,7 @@ function sendMail(ctx, user, reminder, recipients) {
     const recipientTimeZone = userEntity.timeZoneId;
     const plannedForText = formatReminderTimeForRecipient(reminder.date, reminder.time, reminder.timezone, recipientTimeZone);
 
-    const nextReminder = calculateNextReminderDate(ctx, reminder);
+    const {recipientNames, nextReminder} = mailDetails;
 
     const rescheduledForText = nextReminder
         ? `<p style="margin-bottom: 10px;">
@@ -189,7 +198,7 @@ function sendMail(ctx, user, reminder, recipients) {
                     <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "message", userLanguage)}</strong> ${reminder.message}</p>
                     <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "planned_for", userLanguage)}</strong> ${plannedForText}</p>
                     ${rescheduledForText}
-                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "recipients_footer", userLanguage)}</strong> ${userNames.join(", ")}</p>               
+                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "recipients_footer", userLanguage)}</strong> ${recipientNames.join(", ")}</p>               
                 </div>
             </div>
         
