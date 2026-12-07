@@ -1,5 +1,6 @@
 //import English from "./locales/en.json"
 const entities = require('@jetbrains/youtrack-scripting-api/entities');
+const {isValidRepeatSchedule} = require('./workflowLib/repeatSchedule.js');
 
 import German from "./locales/de.json"
 
@@ -22,6 +23,14 @@ exports.httpHandler = {
             path: 'saveReminders',
             handle: (ctx) => {
                 const body = JSON.parse(ctx.request.body)
+
+                const reminders = JSON.parse(body.value);
+                const hasInvalidRepeatSchedule = reminders.some((reminder) => !isValidRepeatSchedule(reminder.repeatSchedule));
+                if (hasInvalidRepeatSchedule) {
+                    ctx.response.code = 400;
+                    ctx.response.json({ error: "Invalid repeat schedule" });
+                    return;
+                }
 
                 const issueId = ctx.request.getParameter('issueId')
                 const issue = entities.Issue.findById(issueId)

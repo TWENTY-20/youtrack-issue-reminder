@@ -1,8 +1,11 @@
 const entities = require('@jetbrains/youtrack-scripting-api/entities');
 const dateTime = require('@jetbrains/youtrack-scripting-api/date-time');
 const notifications = require('@jetbrains/youtrack-scripting-api/notifications');
+const {isValidRepeatSchedule} = require('./workflowLib/repeatSchedule.js');
 
 const REMINDER_DATE_TIME_FORMAT = "yyyy-MM-dd HH:mm";
+// upper bound for skipping missed occurrences, a daily reminder covers about 27 years
+const MAX_RESCHEDULE_STEPS = 10000;
 
 function getReminderTimestamp(date, time, timeZone) {
     return dateTime.parse(`${date} ${time}`, REMINDER_DATE_TIME_FORMAT, timeZone);
@@ -231,10 +234,19 @@ function calculateNextReminderDate(ctx, reminder) {
         return null;
     }
 
+    if (!isValidRepeatSchedule({interval: repeatInterval, timeframe})) {
+        throw new Error(`Invalid repeat schedule ${JSON.stringify(reminder.repeatSchedule)}`);
+    }
+
     // skips occurrences missed while no emails were sent, otherwise each one would send its own email on the next runs
     let nextDate = reminder.date;
+    let rescheduleSteps = 0;
     do {
         nextDate = addRepeatInterval(nextDate, reminder.time, repeatInterval, timeframe);
+        rescheduleSteps++;
+        if (rescheduleSteps > MAX_RESCHEDULE_STEPS) {
+            throw new Error(`No upcoming date found for repeat schedule ${JSON.stringify(reminder.repeatSchedule)} from ${reminder.date}`);
+        }
     } while (getReminderTimestamp(nextDate, reminder.time, reminder.timezone) <= Date.now());
 
     return {
