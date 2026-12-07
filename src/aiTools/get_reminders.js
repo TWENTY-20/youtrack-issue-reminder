@@ -1,4 +1,6 @@
 const entities = require('@jetbrains/youtrack-scripting-api/entities');
+const {findIssueVisibleTo} = require('../workflowLib/reminderAccess.js');
+const {readIssueReminders, readProjectReminderEntries} = require('../workflowLib/reminderStorage.js');
 
 exports.aiTool = {
     name: 'get',
@@ -19,25 +21,26 @@ exports.aiTool = {
     },
     execute: (ctx) => {
         if (ctx.arguments.issueId) {
-            const issue = entities.Issue.findById(ctx.arguments.issueId);
+            const issue = findIssueVisibleTo(ctx.arguments.issueId, ctx.currentUser);
             if (!issue) return "Issue not found.";
-            const reminders = JSON.parse(issue.extensionProperties.activeReminders ?? "[]")
+            const reminders = readIssueReminders(issue);
             if (reminders.length > 0) {
                 return reminders;
             } else return "This issue has no reminders."
         } else {
-            return getAllReminders() ?? "No reminders found.";
+            return getAllReminders(ctx.currentUser) ?? "No reminders found.";
         }
     }
 };
 
-function getAllReminders() {
+function getAllReminders(currentUser) {
     try {
         const projects = entities.Project.findByExtensionProperties({hasReminders: true})
         let resultArray = [];
         projects.forEach((project) => {
-            const reminders = JSON.parse(project.extensionProperties.reminderShortData || '[]');
-            resultArray.push(...reminders);
+            const visibleEntries = readProjectReminderEntries(project)
+                .filter((entry) => findIssueVisibleTo(entry.issueId, currentUser) !== null);
+            resultArray.push(...visibleEntries);
         });
         return resultArray;
     } catch {

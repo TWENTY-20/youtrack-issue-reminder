@@ -45,6 +45,9 @@ export default defineConfig(({mode}) => {
                 },
                 rolldownOptions: {
                     external: [/^@jetbrains\/youtrack-scripting-api/],
+                    output: {
+                        chunkFileNames: "[name].js",
+                    },
                 },
             },
         };

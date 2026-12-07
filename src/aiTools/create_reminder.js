@@ -1,4 +1,5 @@
-const entities = require('@jetbrains/youtrack-scripting-api/entities');
+const {findIssueVisibleTo} = require('../workflowLib/reminderAccess.js');
+const {readIssueReminders, saveIssueReminders} = require('../workflowLib/reminderStorage.js');
 
 exports.aiTool = {
     name: 'add',
@@ -30,8 +31,12 @@ exports.aiTool = {
         readOnlyHint: false,
     },
     execute: (ctx) => {
-        const issue = entities.Issue.findById(ctx.arguments.issueId);
-        const currentReminders = JSON.parse(issue.extensionProperties.activeReminders);
+        const issue = findIssueVisibleTo(ctx.arguments.issueId, ctx.currentUser);
+        if (!issue) {
+            return "Issue not found.";
+        }
+
+        const currentReminders = readIssueReminders(issue);
         const reminder = {
             "subject": ctx.arguments.text,
             "date": ctx.arguments.date,
@@ -51,7 +56,7 @@ exports.aiTool = {
             ],
             "selectedGroups": [],
             "message": ctx.arguments.text,
-            "issueId": ctx.arguments.issueId,
+            "issueId": issue.id,
             "uuid": Date.now().toString(),
             "isActive": true,
             "timezone": ctx.currentUser.timeZoneId,
@@ -65,11 +70,7 @@ exports.aiTool = {
             "endRepeatTime": null
         }
 
-        issue.extensionProperties.activeReminders = JSON.stringify(currentReminders ? [...currentReminders, reminder] : [reminder]);
-
-        const projectReminders = JSON.parse(issue.project.extensionProperties.reminderShortData);
-        issue.project.extensionProperties.reminderShortData = JSON.stringify(projectReminders ? [...projectReminders, reminder] : [reminder]);
-        issue.project.extensionProperties.hasReminders = true;
+        saveIssueReminders(issue, [...currentReminders, reminder]);
         return "Reminder added successfully."
     }
 };
