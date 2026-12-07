@@ -69,19 +69,6 @@ exports.httpHandler = {
             }
         },
         {
-            method: 'POST',
-            path: 'saveTranslations',
-            handle: (ctx) => {
-                try {
-                    ctx.globalStorage.extensionProperties.translations = JSON.parse(ctx.request.body);
-                    ctx.response.json({ success: true, message: "Translations stored successfully" });
-                } catch (error) {
-                    console.error("Error saving translations:", error);
-                    ctx.response.json({ success: false, error: "Failed to save translations" });
-                }
-            }
-        },
-        {
             method: 'GET',
             path: 'fetchAllReminders',
             handle: (ctx) => {

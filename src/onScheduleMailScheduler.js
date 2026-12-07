@@ -2,6 +2,7 @@ const entities = require('@jetbrains/youtrack-scripting-api/entities');
 const dateTime = require('@jetbrains/youtrack-scripting-api/date-time');
 const notifications = require('@jetbrains/youtrack-scripting-api/notifications');
 const {isValidRepeatSchedule} = require('./workflowLib/repeatSchedule.js');
+const {EMAIL_TRANSLATIONS_BY_LANGUAGE} = require('./workflowLib/emailTranslations.js');
 
 const REMINDER_DATE_TIME_FORMAT = "yyyy-MM-dd HH:mm";
 // upper bound for skipping missed occurrences, a daily reminder covers about 27 years
@@ -133,14 +134,8 @@ function logDebug(ctx, message) {
     }
 }
 
-function getTranslation(ctx, key, language) {
-    const translations = JSON.parse(ctx.globalStorage.extensionProperties.translations || '{}');
-
-    if (translations[language] && translations[language][key]) {
-        return translations[language][key];
-    }
-
-    return translations["en"] && translations["en"][key] ? translations["en"][key] : key;
+function getTranslation(key, language) {
+    return EMAIL_TRANSLATIONS_BY_LANGUAGE[language][key];
 }
 
 
@@ -180,7 +175,7 @@ function sendMail(ctx, user, reminder, mailDetails) {
 
     const rescheduledForText = nextReminder
         ? `<p style="margin-bottom: 10px;">
-          <strong>${getTranslation(ctx, "rescheduled_for", userLanguage)}</strong> ${formatReminderTimeForRecipient(nextReminder.date, nextReminder.time, reminder.timezone, recipientTimeZone)}
+          <strong>${getTranslation("rescheduled_for", userLanguage)}</strong> ${formatReminderTimeForRecipient(nextReminder.date, nextReminder.time, reminder.timezone, recipientTimeZone)}
        </p>`
         : "";
 
@@ -188,22 +183,22 @@ function sendMail(ctx, user, reminder, mailDetails) {
     const text =
         `<div style="font-family: sans-serif; color: #333; max-width: 600px; word-wrap: break-word;">
             <div style="margin-bottom: 10px; display: flex; flex-wrap: wrap; border-bottom: 1px solid #ddd; padding-bottom: 10px; gap: 10px;">
-                <p style="margin-bottom: 10px;"><b>${reminder.creatorName}</b> ${getTranslation(ctx, "reminder_sent", userLanguage)} <a href="${issue.url}" style="color: #000000; text-decoration: none;"><b>${issue.id}</b></a> ${getTranslation(ctx, "reminder_sent2", userLanguage)} <b>${issue.project.name}</b> ${getTranslation(ctx, "reminder_sent3", userLanguage)}</p>
+                <p style="margin-bottom: 10px;"><b>${reminder.creatorName}</b> ${getTranslation("reminder_sent", userLanguage)} <a href="${issue.url}" style="color: #000000; text-decoration: none;"><b>${issue.id}</b></a> ${getTranslation("reminder_sent2", userLanguage)} <b>${issue.project.name}</b> ${getTranslation("reminder_sent3", userLanguage)}</p>
             </div>
         
             <div style="background-color: #f5f5f5; padding: 15px; border-radius: 5px; border: 1px solid #ddd;">
                 <div style="margin-top: 5px; font-size: 13px;">
-                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "issue", userLanguage)}</strong> <a href="${issue.url}" style="color: #0057b7; text-decoration: none;">${issue.id}</a> (${issue.summary})</p>
-                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "subject_textblock", userLanguage)}</strong> ${reminder.subject}</p>
-                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "message", userLanguage)}</strong> ${reminder.message}</p>
-                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "planned_for", userLanguage)}</strong> ${plannedForText}</p>
+                    <p style="margin-bottom: 10px;"><strong>${getTranslation("issue", userLanguage)}</strong> <a href="${issue.url}" style="color: #0057b7; text-decoration: none;">${issue.id}</a> (${issue.summary})</p>
+                    <p style="margin-bottom: 10px;"><strong>${getTranslation("subject_textblock", userLanguage)}</strong> ${reminder.subject}</p>
+                    <p style="margin-bottom: 10px;"><strong>${getTranslation("message", userLanguage)}</strong> ${reminder.message}</p>
+                    <p style="margin-bottom: 10px;"><strong>${getTranslation("planned_for", userLanguage)}</strong> ${plannedForText}</p>
                     ${rescheduledForText}
-                    <p style="margin-bottom: 10px;"><strong>${getTranslation(ctx, "recipients_footer", userLanguage)}</strong> ${recipientNames.join(", ")}</p>               
+                    <p style="margin-bottom: 10px;"><strong>${getTranslation("recipients_footer", userLanguage)}</strong> ${recipientNames.join(", ")}</p>               
                 </div>
             </div>
         
             <div style="margin-top: 15px; font-size: 12px; color: #888; border-top: 1px solid #ddd; padding-top: 10px;">
-                ${getTranslation(ctx, "notification_footer", userLanguage)}
+                ${getTranslation("notification_footer", userLanguage)}
             </div>     
         
             <style>
@@ -222,7 +217,7 @@ function sendMail(ctx, user, reminder, mailDetails) {
     const message = {
         fromName: "Issue Reminder",
         to: [userEmail],
-        subject: `${getTranslation(ctx, "subject", userLanguage)} ${reminder.subject}`,
+        subject: `${getTranslation("subject", userLanguage)} ${reminder.subject}`,
         headers: { 'X-Custom-Header': 'Reminder Notification' },
         body: text
     };

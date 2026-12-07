@@ -41,17 +41,6 @@ export async function removeReminder(reminderId: string, issueId?: string): Prom
     });
 }
 
-export async function uploadTranslations(translations: Record<string, any>): Promise<void> {
-    try {
-        await host.fetchApp("backend/saveTranslations", {
-            method: "POST",
-            body: JSON.stringify(translations),
-        });
-    } catch (error) {
-        console.error("Error uploading translations:", error);
-    }
-}
-
 export async function fetchIssueUrl(issueId?: string): Promise<string | undefined> {
     try {
         const idToFetch = issueId ?? YTApp.entity.id;
