@@ -10,6 +10,8 @@ import CreateReminder from "../main/components/CreateReminder.tsx";
 import {canReadGroups, fetchGroups, fetchGroupUsers, fetchPermissionsCache} from "../main/youTrackHandler.ts";
 import refreshIcon from "@jetbrains/icons/update";
 import Button from "@jetbrains/ring-ui-built/components/button/button";
+import {AlertType} from "@jetbrains/ring-ui-built/components/alert/alert";
+import {host} from "../../lib/youTrackApp.ts";
 
 export default function App() {
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -104,6 +106,7 @@ export default function App() {
             setIsDeleteModalOpen(false);
         } catch (error) {
             console.error(t("reminderSettings.errors.errorRemovingReminder"), error);
+            host.alert(t("reminderSettings.errors.errorRemovingReminder"), AlertType.ERROR);
         }
     };
 

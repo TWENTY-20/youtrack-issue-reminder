@@ -14,6 +14,7 @@ import {fetchGroups, fetchGroupUsers, getUserTimeZone} from "../youTrackHandler.
 import Tooltip from "@jetbrains/ring-ui-built/components/tooltip/tooltip";
 import {ReminderDeleteDialog} from "./ReminderDeleteDialog.tsx";
 import Loader from "@jetbrains/ring-ui-built/components/loader/loader";
+import {AlertType} from "@jetbrains/ring-ui-built/components/alert/alert";
 import {canModifyReminder} from "../../../lib/reminderPermissions.ts";
 import {convertDateTimeToTimeZone, LocalDateTime} from "../util/dateTimeInTimeZone.ts";
 
@@ -171,6 +172,7 @@ export default function ReminderSettings({ onEditReminder }: { onEditReminder: (
             setIsDeleteModalOpen(false);
         } catch (error) {
             console.error(t("reminderSettings.errors.errorRemovingReminder"), error);
+            host.alert(t("reminderSettings.errors.errorRemovingReminder"), AlertType.ERROR);
         }
     };
 

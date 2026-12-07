@@ -1,27 +1,14 @@
 //import English from "./locales/en.json"
 const entities = require('@jetbrains/youtrack-scripting-api/entities');
-const {isValidRepeatSchedule} = require('./workflowLib/repeatSchedule.js');
+const {readProjectReminderEntries} = require('./workflowLib/reminderStorage.js');
+const {findVisibleIssue, respondWithError} = require('./httpHandlers/requestHelpers.js');
+const {createReminder, updateReminder, deleteReminder} = require('./httpHandlers/reminderHandlers.js');
 
 import German from "./locales/de.json"
 
 const languages = new Map()
 languages.set("de", German)
 //languages.set("en", English)
-
-// The endpoints are global because the profile widget works with reminders of any issue,
-// so every endpoint checks access to the issue or project itself instead of relying on an endpoint scope.
-function findVisibleIssue(ctx) {
-    const issue = entities.Issue.findById(ctx.request.getParameter('issueId'));
-    if (!issue || !issue.isVisibleTo(ctx.currentUser)) {
-        return null;
-    }
-    return issue;
-}
-
-function respondWithError(ctx, code, message) {
-    ctx.response.code = code;
-    ctx.response.json({ error: message });
-}
 
 exports.httpHandler = {
     endpoints: [
@@ -31,28 +18,6 @@ exports.httpHandler = {
             handle: (ctx) => {
                 const lang = ctx.request.getParameter('lang')
                 ctx.response.json({translation: languages.get(lang)});
-            }
-        },
-        {
-            method: 'POST',
-            path: 'saveReminders',
-            handle: (ctx) => {
-                const body = JSON.parse(ctx.request.body)
-
-                const reminders = JSON.parse(body.value);
-                const hasInvalidRepeatSchedule = reminders.some((reminder) => !isValidRepeatSchedule(reminder.repeatSchedule));
-                if (hasInvalidRepeatSchedule) {
-                    ctx.response.code = 400;
-                    ctx.response.json({ error: "Invalid repeat schedule" });
-                    return;
-                }
-
-                const issueId = ctx.request.getParameter('issueId')
-                const issue = entities.Issue.findById(issueId)
-
-                issue.extensionProperties.activeReminders = body.value;
-
-                ctx.response.json({ body: body.value });
             }
         },
         {
@@ -77,49 +42,18 @@ exports.httpHandler = {
         },
         {
             method: 'POST',
-            path: 'saveRemindersProject',
-            handle: (ctx) => {
-                const body = JSON.parse(ctx.request.body)
-
-                const projectName = ctx.request.getParameter('projectName')
-                const project = entities.Project.findByName(projectName)
-
-                const reminderData = JSON.parse(body.value);
-
-                const reminderShort = reminderData.map((reminder) => ({
-                    issueId: reminder.issueId,
-                    date: reminder.date,
-                    time: reminder.time,
-                    timezone: reminder.timezone,
-                    isActive: reminder.isActive,
-                    uuid: reminder.uuid,
-                }));
-
-                project.extensionProperties.reminderShortData = JSON.stringify(reminderShort);
-
-                ctx.response.json({ body: project });
-            }
+            path: 'createReminder',
+            handle: createReminder
         },
         {
-            method: 'GET',
-            path: 'fetchRemindersProject',
-            handle: (ctx) => {
-                const projectName = ctx.request.getParameter('projectName')
-                const project = entities.Project.findByName(projectName)
-                if (!project || !ctx.currentUser.hasPermission('READ_ISSUE', project)) {
-                    respondWithError(ctx, 404, "Project not found");
-                    return;
-                }
-                const reminders = project.extensionProperties.reminderShortData;
-
-                try {
-                    const parsedReminders = JSON.parse(reminders);
-                    ctx.response.json({ result: parsedReminders });
-                } catch (error) {
-                    console.error("Error parsing reminders:", error);
-                    ctx.response.json({ result: [] });
-                }
-            }
+            method: 'POST',
+            path: 'updateReminder',
+            handle: updateReminder
+        },
+        {
+            method: 'POST',
+            path: 'deleteReminder',
+            handle: deleteReminder
         },
         {
             method: 'GET',
@@ -148,22 +82,6 @@ exports.httpHandler = {
             }
         },
         {
-            method: 'POST',
-            path: 'setReminderBoolProject',
-            handle: (ctx) => {
-                const projectName = ctx.request.getParameter('projectName')
-                const project = entities.Project.findByName(projectName)
-                try {
-                    const bodyValue = ctx.request.body
-                    project.extensionProperties.hasReminders = bodyValue === "" ? null : bodyValue;
-                    ctx.response.json({ success: true, message: "Bool stored successfully" });
-                } catch (error) {
-                    console.error("Error saving bool:", error);
-                    ctx.response.json({ success: false, error: "Failed to save bool" });
-                }
-            }
-        },
-        {
             method: 'GET',
             path: 'fetchAllReminders',
             handle: (ctx) => {
@@ -176,9 +94,8 @@ exports.httpHandler = {
 
                     const visibleIssueIds = new Set();
                     projects.forEach((project) => {
-                        const reminders = JSON.parse(project.extensionProperties.reminderShortData || '[]');
-                        reminders.forEach((reminder) => {
-                            const issue = entities.Issue.findById(reminder.issueId);
+                        readProjectReminderEntries(project).forEach((entry) => {
+                            const issue = entities.Issue.findById(entry.issueId);
                             if (issue && issue.isVisibleTo(ctx.currentUser)) {
                                 visibleIssueIds.add(issue.id);
                             }

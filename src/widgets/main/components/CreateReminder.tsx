@@ -3,7 +3,7 @@ import Input, {Size} from "@jetbrains/ring-ui-built/components/input/input";
 import {ControlsHeight, ControlsHeightContext} from "@jetbrains/ring-ui-built/components/global/controls-height";
 import Button from "@jetbrains/ring-ui-built/components/button/button";
 import {GroupTagDTO, ReminderData, UserTagDTO} from "../types.ts";
-import {fetchIssueUrl, removeReminder, saveReminder, uploadTranslations} from "../globalStorage.ts";
+import {fetchIssueUrl, saveReminder, updateReminders, uploadTranslations} from "../globalStorage.ts";
 import RepeatScheduleSelector, {RepeatSchedule} from "./RepeatScheduleSelector.tsx";
 import UserSelector from "./UserSelector.tsx";
 import GroupSelector from "./GroupSelector.tsx";
@@ -202,9 +202,10 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
 
         try {
             if (editingReminder) {
-                await removeReminder(editingReminder.uuid, issueId);
+                await updateReminders(editingReminder.uuid, formData, issueId);
+            } else {
+                await saveReminder(formData, issueId);
             }
-            await saveReminder(formData, issueId);
 
             onReminderCreated();
 
@@ -214,6 +215,7 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
             }
         } catch (error) {
             console.error(t("createReminder.errors.submitError"), error);
+            host.alert(t("createReminder.errors.submitError"), AlertType.ERROR);
         }
     }
 
