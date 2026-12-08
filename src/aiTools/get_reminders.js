@@ -28,7 +28,11 @@ exports.aiTool = {
                 return reminders;
             } else return "This issue has no reminders."
         } else {
-            return getAllReminders(ctx.currentUser) ?? "No reminders found.";
+            const visibleReminders = getAllReminders(ctx.currentUser);
+            if (!visibleReminders || visibleReminders.length === 0) {
+                return "No reminders found.";
+            }
+            return visibleReminders;
         }
     }
 };
