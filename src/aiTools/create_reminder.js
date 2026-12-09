@@ -1,5 +1,7 @@
 const {findIssueVisibleTo} = require('../workflowLib/reminderAccess.js');
 const {readIssueReminders, saveIssueReminders} = require('../workflowLib/reminderStorage.js');
+const {newReminderSchema, getFieldErrors} = require('../workflowLib/reminderSchema.js');
+const {createReminderUuid} = require('../workflowLib/reminderUuid.js');
 
 exports.aiTool = {
     name: 'add',
@@ -36,8 +38,8 @@ exports.aiTool = {
             return "Issue not found.";
         }
 
-        const currentReminders = readIssueReminders(issue);
-        const reminder = {
+        const parsedReminder = newReminderSchema.safeParse({
+            "uuid": createReminderUuid(),
             "subject": ctx.arguments.text,
             "date": ctx.arguments.date,
             "time": ctx.arguments.time,
@@ -56,20 +58,27 @@ exports.aiTool = {
             ],
             "selectedGroups": [],
             "message": ctx.arguments.text,
-            "issueId": issue.id,
-            "uuid": Date.now().toString(),
             "isActive": true,
             "timezone": ctx.currentUser.timeZoneId,
-            "creatorLogin": ctx.currentUser.login,
-            "creatorName": ctx.currentUser.login,
             "onlyCreatorCanEdit": true,
             "allAssigneesCanEdit": false,
-            "project": issue.project.name,
-            "issueUrl": issue.url,
             "endRepeatDate": null,
             "endRepeatTime": null
+        });
+        if (!parsedReminder.success) {
+            return `Invalid reminder: ${JSON.stringify(getFieldErrors(parsedReminder.error))}`;
         }
 
+        const reminder = {
+            ...parsedReminder.data,
+            "issueId": issue.id,
+            "project": issue.project.name,
+            "issueUrl": issue.url,
+            "creatorLogin": ctx.currentUser.login,
+            "creatorName": ctx.currentUser.fullName,
+        };
+
+        const currentReminders = readIssueReminders(issue);
         saveIssueReminders(issue, [...currentReminders, reminder]);
         return "Reminder added successfully."
     }
