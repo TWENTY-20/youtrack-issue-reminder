@@ -14,4 +14,5 @@ function isValidRepeatSchedule(repeatSchedule) {
     return isWholeInterval && REPEAT_TIMEFRAMES.includes(repeatSchedule.timeframe);
 }
 
+exports.REPEAT_TIMEFRAMES = REPEAT_TIMEFRAMES;
 exports.isValidRepeatSchedule = isValidRepeatSchedule;

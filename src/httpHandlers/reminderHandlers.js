@@ -1,4 +1,4 @@
-const {isValidRepeatSchedule} = require('../workflowLib/repeatSchedule.js');
+const {newReminderSchema, reminderChangesSchema} = require('../workflowLib/reminderSchema.js');
 const {canModifyReminder} = require('../workflowLib/reminderAccess.js');
 const {readIssueReminders, saveIssueReminders} = require('../workflowLib/reminderStorage.js');
 const {findVisibleIssue, respondWithError} = require('./requestHelpers.js');
@@ -10,11 +10,12 @@ function createReminder(ctx) {
         return;
     }
 
-    const { reminder } = ctx.request.json();
-    if (!isValidRepeatSchedule(reminder.repeatSchedule)) {
-        respondWithError(ctx, 400, "Invalid repeat schedule");
+    const parsedReminder = newReminderSchema.safeParse(ctx.request.json().reminder);
+    if (!parsedReminder.success) {
+        respondWithError(ctx, 400, "Invalid reminder");
         return;
     }
+    const reminder = parsedReminder.data;
 
     const reminders = readIssueReminders(issue);
     const isDuplicateUuid = reminders.some((existingReminder) => existingReminder.uuid === reminder.uuid);
@@ -56,21 +57,13 @@ function updateReminder(ctx) {
         return;
     }
 
-    const updatedReminder = {
-        ...existingReminder,
-        ...changes,
-        // identity and authorship stay as they were created
-        uuid: existingReminder.uuid,
-        issueId: existingReminder.issueId,
-        project: existingReminder.project,
-        issueUrl: existingReminder.issueUrl,
-        creatorLogin: existingReminder.creatorLogin,
-        creatorName: existingReminder.creatorName,
-    };
-    if (!isValidRepeatSchedule(updatedReminder.repeatSchedule)) {
-        respondWithError(ctx, 400, "Invalid repeat schedule");
+    const parsedChanges = reminderChangesSchema.safeParse(changes);
+    if (!parsedChanges.success) {
+        respondWithError(ctx, 400, "Invalid reminder changes");
         return;
     }
+
+    const updatedReminder = { ...existingReminder, ...parsedChanges.data };
 
     const updatedReminders = reminders.map((reminder) => {
         if (reminder.uuid === uuid) {
