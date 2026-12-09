@@ -11,5 +11,11 @@ function respondWithError(ctx, code, message) {
     ctx.response.json({ error: message });
 }
 
+function respondWithValidationError(ctx, message, fieldErrors) {
+    ctx.response.code = 400;
+    ctx.response.json({ error: message, fieldErrors });
+}
+
 exports.findVisibleIssue = findVisibleIssue;
 exports.respondWithError = respondWithError;
+exports.respondWithValidationError = respondWithValidationError;

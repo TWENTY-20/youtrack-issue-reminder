@@ -7,6 +7,7 @@ import { GroupDTO, GroupTagDTO, ReminderData } from "../types.ts";
 import { useTranslation } from "react-i18next";
 import useFetchPaginated from "../util/useFetchPaginated.tsx";
 import { useDebounceCallback } from "usehooks-ts";
+import { MAX_SELECTED_GROUPS } from "../../../lib/reminderLimits.ts";
 
 export default function GroupSelector({
                                           onChange,
@@ -66,6 +67,8 @@ export default function GroupSelector({
         debouncedSetQuery(input.trim());
     };
 
+    const hasReachedGroupLimit = selectedGroups.length >= MAX_SELECTED_GROUPS;
+
     return (
         <div>
             <div className="flex flex-col">
@@ -81,9 +84,15 @@ export default function GroupSelector({
                     loading={loading}
                     renderOptimization={false}
                     filter
+                    disabled={hasReachedGroupLimit}
                     className="w-full mb-4"
                     popupClassName={"remove-input-focus"}
                 />
+                {hasReachedGroupLimit && (
+                    <div className="-mt-3 mb-4 text-(--ring-error-color) text-xs">
+                        {t("groupSelector.messages.limitReached", { limit: MAX_SELECTED_GROUPS })}
+                    </div>
+                )}
             </div>
 
             <div className="items-center flex flex-wrap gap-2">

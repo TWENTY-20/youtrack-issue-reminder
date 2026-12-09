@@ -22,6 +22,7 @@ import exceptionIcon from "@jetbrains/icons/exception-20px";
 import {AlertType} from "@jetbrains/ring-ui-built/components/alert/alert";
 import {getDateTimeInTimeZone} from "../util/dateTimeInTimeZone.ts";
 import {buildTimeSlotItems} from "../util/timeSlotItems.ts";
+import {MAX_MESSAGE_LENGTH, MAX_SUBJECT_LENGTH} from "../../../lib/reminderLimits.ts";
 
 interface CreateReminderProps {
     editingReminder?: ReminderData | null;
@@ -338,6 +339,7 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
                         type="text"
                         label={t("createReminder.labels.subject")}
                         value={subject}
+                        maxLength={MAX_SUBJECT_LENGTH}
                         onChange={(e) => setSubject(e.target.value)}
                     />
                 </div>
@@ -478,6 +480,7 @@ export default function CreateReminder({editingReminder, onCancelEdit, onReminde
                         label={t("createReminder.labels.message")}
                         multiline
                         value={message}
+                        maxLength={MAX_MESSAGE_LENGTH}
                         onChange={(e) => setMessage(e.target.value)}
                     />
                 </div>

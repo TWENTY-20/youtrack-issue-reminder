@@ -1,7 +1,7 @@
-const {newReminderSchema, reminderChangesSchema} = require('../workflowLib/reminderSchema.js');
+const {newReminderSchema, reminderChangesSchema, getFieldErrors} = require('../workflowLib/reminderSchema.js');
 const {canModifyReminder} = require('../workflowLib/reminderAccess.js');
 const {readIssueReminders, saveIssueReminders} = require('../workflowLib/reminderStorage.js');
-const {findVisibleIssue, respondWithError} = require('./requestHelpers.js');
+const {findVisibleIssue, respondWithError, respondWithValidationError} = require('./requestHelpers.js');
 
 function createReminder(ctx) {
     const issue = findVisibleIssue(ctx);
@@ -12,7 +12,7 @@ function createReminder(ctx) {
 
     const parsedReminder = newReminderSchema.safeParse(ctx.request.json().reminder);
     if (!parsedReminder.success) {
-        respondWithError(ctx, 400, "Invalid reminder");
+        respondWithValidationError(ctx, "Invalid reminder", getFieldErrors(parsedReminder.error));
         return;
     }
     const reminder = parsedReminder.data;
@@ -59,7 +59,7 @@ function updateReminder(ctx) {
 
     const parsedChanges = reminderChangesSchema.safeParse(changes);
     if (!parsedChanges.success) {
-        respondWithError(ctx, 400, "Invalid reminder changes");
+        respondWithValidationError(ctx, "Invalid reminder changes", getFieldErrors(parsedChanges.error));
         return;
     }
 

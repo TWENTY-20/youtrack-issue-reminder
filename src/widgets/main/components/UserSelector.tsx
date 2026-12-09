@@ -8,6 +8,7 @@ import {ReminderData, UserDTO, UserTagDTO} from "../types.ts";
 import {useTranslation} from "react-i18next";
 import useFetchPaginated from "../util/useFetchPaginated.tsx";
 import {useDebounceCallback} from "usehooks-ts";
+import {MAX_SELECTED_USERS} from "../../../lib/reminderLimits.ts";
 
 export default function UserSelector({ onChange, editingReminder }: { onChange: (users: UserTagDTO[]) => void; editingReminder?: ReminderData | null; }) {
     const [selectedUsers, setSelectedUsers] = useState<UserTagDTO[]>(editingReminder?.selectedUsers ?? []);
@@ -81,6 +82,8 @@ export default function UserSelector({ onChange, editingReminder }: { onChange: 
         }
     };
 
+    const hasReachedUserLimit = selectedUsers.length >= MAX_SELECTED_USERS;
+
     return (
         <div>
             <div className="flex flex-col">
@@ -96,9 +99,15 @@ export default function UserSelector({ onChange, editingReminder }: { onChange: 
                     loading={loading}
                     renderOptimization={false}
                     filter
+                    disabled={hasReachedUserLimit}
                     className="w-full mb-4"
                     popupClassName={"remove-input-focus"}
                 />
+                {hasReachedUserLimit && (
+                    <div className="-mt-3 mb-4 text-(--ring-error-color) text-xs">
+                        {t("userSelector.messages.limitReached", { limit: MAX_SELECTED_USERS })}
+                    </div>
+                )}
             </div>
 
             <div className="items-center flex flex-wrap gap-2">

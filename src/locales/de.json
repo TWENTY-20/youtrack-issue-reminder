@@ -53,7 +53,8 @@
       "addGroups": "Gruppen hinzufügen"
     },
     "messages": {
-      "groupDescription": "Mitglieder"
+      "groupDescription": "Mitglieder",
+      "limitReached": "Pro Reminder können höchstens {{limit}} Gruppen hinzugefügt werden."
     },
     "errors": {
       "fetchGroups": "Fehler beim Abrufen der Gruppen."
@@ -140,7 +141,8 @@
       "addUsers": "Benutzer hinzufügen"
     },
     "messages": {
-      "userAvatarAlt": "Benutzeravatar für {name}"
+      "userAvatarAlt": "Benutzeravatar für {name}",
+      "limitReached": "Pro Reminder können höchstens {{limit}} Benutzer hinzugefügt werden."
     },
     "errors": {
       "fetchUsers": "Fehler beim Abrufen der Benutzer."

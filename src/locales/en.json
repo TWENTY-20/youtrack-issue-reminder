@@ -53,7 +53,8 @@
       "addGroups": "Add Groups"
     },
     "messages": {
-      "groupDescription": "members"
+      "groupDescription": "members",
+      "limitReached": "You can add up to {{limit}} groups per reminder."
     },
     "errors": {
       "fetchGroups": "Failed to fetch groups."
@@ -140,7 +141,8 @@
       "addUsers": "Add Users"
     },
     "messages": {
-      "userAvatarAlt": "User avatar for {name}"
+      "userAvatarAlt": "User avatar for {name}",
+      "limitReached": "You can add up to {{limit}} users per reminder."
     },
     "errors": {
       "fetchUsers": "Failed to fetch users."

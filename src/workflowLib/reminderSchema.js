@@ -1,10 +1,11 @@
 import {z} from 'zod';
 import {REPEAT_TIMEFRAMES} from './repeatSchedule.js';
-
-const MAX_SUBJECT_LENGTH = 500;
-const MAX_MESSAGE_LENGTH = 10000;
-const MAX_SELECTED_USERS = 200;
-const MAX_SELECTED_GROUPS = 50;
+import {
+    MAX_MESSAGE_LENGTH,
+    MAX_SELECTED_GROUPS,
+    MAX_SELECTED_USERS,
+    MAX_SUBJECT_LENGTH,
+} from '../lib/reminderLimits.ts';
 
 const reminderDateSchema = z.iso.date();
 const reminderTimeSchema = z.iso.time({precision: -1});
@@ -50,4 +51,8 @@ const newReminderSchema = reminderFieldsSchema.extend({
 
 const reminderChangesSchema = reminderFieldsSchema.partial();
 
-export {newReminderSchema, reminderChangesSchema};
+function getFieldErrors(validationError) {
+    return z.flattenError(validationError).fieldErrors;
+}
+
+export {newReminderSchema, reminderChangesSchema, getFieldErrors};
